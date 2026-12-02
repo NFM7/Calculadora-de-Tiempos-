@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cronograma de preventivos por turno</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#eef1f4;--surface:#fff;--ink:#1b2430;--muted:#5d6b7c;--line:#d5dbe3;--prev:#1f5c99;--prev2:#4f8bc4;--brk:#e0a21b;--brkink:#4a3306;--gap:#c4ccd6;--accent:#1f5c99}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10161d;--surface:#18212b;--ink:#e8edf2;--muted:#93a1b2;--line:#2b3744;--prev:#5b9bd5;--prev2:#3f78ad;--brk:#e0a21b;--brkink:#1e1503;--gap:#3a4757;--accent:#5b9bd5}}
+:root[data-theme="dark"]{--bg:#10161d;--surface:#18212b;--ink:#e8edf2;--muted:#93a1b2;--line:#2b3744;--prev:#5b9bd5;--prev2:#3f78ad;--brk:#e0a21b;--brkink:#1e1503;--gap:#3a4757;--accent:#5b9bd5}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.5 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:880px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:24px;font-weight:600;margin:0 0 4px;letter-spacing:-.01em}
+.sub{color:var(--muted);margin:0 0 20px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px}
+label{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
+select,input{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:9px 10px;min-height:42px}
+select:focus-visible,input:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.stepper{display:flex;gap:6px}
+.stepper button{width:42px;flex:none;font-size:20px;line-height:1;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:6px;cursor:pointer}
+.stepper input{text-align:center;font-family:"IBM Plex Mono",monospace}
+.hint{font-size:12px;color:var(--muted);margin-top:4px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:16px 0}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+.stat b{display:block;font:500 20px "IBM Plex Mono",monospace}
+.stat span{font-size:13px;color:var(--muted)}
+.bar{display:flex;height:44px;border-radius:6px;overflow:hidden;border:1px solid var(--line);margin:4px 0 0}
+.bar div{min-width:2px;display:flex;align-items:center;justify-content:center;font:500 12px "IBM Plex Mono",monospace;overflow:hidden;white-space:nowrap}
+.bar .p{background:var(--prev);color:#fff;border-right:1px solid var(--surface)}
+.bar .p.alt{background:var(--prev2)}
+.bar .b{background:var(--brk);color:var(--brkink)}
+.bar .g{background:var(--gap)}
+.bar .g.hid{background:transparent}
+.chk{display:flex;align-items:center;gap:8px;min-height:42px;margin:0;color:var(--ink);font-size:14px;cursor:pointer}
+.chk input{width:auto;min-height:0;margin:0;accent-color:var(--accent)}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin:8px 0 16px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:460px}
+th{text-align:left;font-weight:500;font-size:13px;color:var(--muted);padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:9px 10px;border-bottom:1px solid var(--line)}
+td.t{font-family:"IBM Plex Mono",monospace;white-space:nowrap}
+tr.brk td{background:color-mix(in srgb,var(--brk) 20%,transparent);font-weight:500}
+tr.gap td{color:var(--muted);font-size:13px;padding:5px 10px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap}
+.row h2{font-size:16px;margin:0}
+.btn{font:inherit;font-weight:500;background:var(--accent);color:#fff;border:0;border-radius:6px;padding:9px 14px;min-height:40px;cursor:pointer}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .btn{color:#0c1219}}
+.err{color:#b3261e;font-weight:500;padding:12px 0}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .err{color:#ff8a80}}
+</style>
+</head>
+<body>
+<main>
+<h1>Cronograma de preventivos por turno</h1>
+<p class="sub">Elige el turno y la cantidad de preventivos. El tiempo se reparte en partes iguales, con pausa entre preventivos y un break entre dos preventivos, lo más cerca posible de la mitad del turno.</p>
+
+<section class="panel controls">
+  <div><label for="turno">Turno</label><select id="turno"></select><div class="hint" id="th"></div></div>
+  <div><label for="n">Cantidad de preventivos</label>
+    <div class="stepper"><button type="button" id="m" aria-label="Menos">−</button><input id="n" type="number" min="1" max="30" value="4" inputmode="numeric"><button type="button" id="p" aria-label="Más">+</button></div></div>
+  <div><label for="brk">Duración del break (min)</label><input id="brk" type="number" min="0" max="120" step="5" value="30" inputmode="numeric"><div class="hint" id="bh"></div></div>
+  <div><label for="gap">Espacio entre preventivos (min)</label><input id="gap" type="number" min="0" max="60" step="1" value="5" inputmode="numeric">
+    <label class="chk" for="sg"><input type="checkbox" id="sg" checked>Mostrar espacios en el detalle</label></div>
+</section>
+
+<div id="out"></div>
+</main>
+
+<script>
+const TURNOS=[["T1","00:00","07:00",0],["T2","05:00","12:00",0],["T3","06:00","13:00",0],["T4","07:00","14:00",0],["T5","08:00","16:00",1],["T6","09:00","17:00",1],["T7","13:00","20:00",0],["T8","14:00","21:00",0],["T9","15:00","22:00",0],["T10","20:00","04:00",1],["T11","21:00","04:00",0],["T12","22:00","05:00",0],["T13","23:00","06:00",0]];
+const $=id=>document.getElementById(id);
+const toMin=h=>{const[a,b]=h.split(":").map(Number);return a*60+b};
+const hhmm=m=>{const r=Math.round(m);const d=((r%1440)+1440)%1440;return String(Math.floor(d/60)).padStart(2,"0")+":"+String(d%60).padStart(2,"0")};
+let lastText="";const showGap=()=>$("sg").checked;
+
+$("turno").innerHTML=TURNOS.map((t,i)=>`<option value="${i}">${t[0]} · ${t[1]} – ${t[2]}${t[3]?" (con almuerzo)":""}</option>`).join("");
+
+function setBreakDefault(){
+  const t=TURNOS[$("turno").value];
+  $("brk").value=t[3]?60:30;
+}
+
+function build(){
+  const t=TURNOS[$("turno").value];
+  const n=Math.floor(+$("n").value),b=+$("brk").value||0,g=+$("gap").value||0;
+  const s=toMin(t[1]);let e=toMin(t[2]);if(e<=s)e+=1440;
+  const D=e-s;
+  $("th").textContent=`Duración del turno: ${Math.floor(D/60)} h${D%60?" "+D%60+" min":""}`;
+  $("bh").textContent=t[3]?"Turno con almuerzo: se sugiere 60 min":"Turno sin almuerzo: se sugiere 30 min";
+  if(!(n>=1)) return {err:"Ingresa al menos 1 preventivo."};
+  const hasB=b>0;
+  const gapsN=Math.max(0,n-1-(hasB&&n>=2?1:0));
+  const P=(D-b-g*gapsN)/n;
+  if(P<=0) return {err:"No alcanza el tiempo: reduce los preventivos, el break o el espacio entre preventivos."};
+  // El break va siempre entre preventivos (nunca parte uno), lo más cerca posible de la mitad del turno
+  let j=-1;
+  if(hasB){
+    const cands=n===1?[0,1]:Array.from({length:n-1},(_,i)=>i+1);
+    let best=Infinity;
+    for(const k of cands){
+      const st=s+k*P+Math.max(0,k-1)*g;
+      const d=Math.abs(st+b/2-(s+D/2));
+      if(d<best-1e-9){best=d;j=k}
+    }
+  }
+  const seg=[];let c=s;
+  const push=(type,dur,label,n)=>{seg.push({type,label,n,a:c,z:c+dur});c+=dur};
+  for(let i=1;i<=n;i++){
+    if(hasB&&i===j+1) push("b",b,"Break");
+    else if(i>1&&g>0) push("g",g,"Espacio");
+    push("p",P,"Preventivo "+i,i);
+  }
+  if(hasB&&j===n) push("b",b,"Break");
+  const brk=seg.find(x=>x.type==="b")||null;
+  const off=brk?Math.round((brk.a+brk.z)/2-(s+D/2)):0;
+  return {t,n,b,g,s,e,D,P,seg,brk,off};
+}
+
+function render(){
+  const r=build();
+  if(r.err){$("out").innerHTML=`<div class="err" role="alert">${r.err}</div>`;lastText="";return}
+  const {t,n,b,g,s,e,D,P,seg,brk,off}=r;
+  const dur=x=>{const d=Math.round(x.z)-Math.round(x.a);return d+" min"};
+  const exact=Math.abs(P-Math.round(P))<.01?Math.round(P):P.toFixed(1);
+  const stats=`<div class="stats">
+    <div class="stat"><b>${t[0]}</b><span>${t[1]} – ${t[2]}</span></div>
+    <div class="stat"><b>${exact} min</b><span>por preventivo</span></div>
+    <div class="stat"><b>${n}</b><span>preventivos</span></div>
+    <div class="stat"><b>${brk?hhmm(brk.a):"—"}</b><span>inicio del break</span></div></div>`;
+  const bar=seg.map(x=>{const w=(x.z-x.a)/D*100;
+    const txt=x.type==="p"&&w>6?("P"+x.n):(x.type==="b"&&w>6?"Break":"");
+    return `<div class="${x.type}${x.type==="p"&&x.n%2===0?" alt":""}${x.type==="g"&&!showGap()?" hid":""}" style="width:${w}%" title="${x.label}: ${hhmm(x.a)}–${hhmm(x.z)}">${txt}</div>`}).join("");
+  const rows=seg.filter(x=>showGap()||x.type!=="g").map(x=>{
+    const cls=x.type==="b"?"brk":x.type==="g"?"gap":"";
+    return `<tr class="${cls}"><td>${x.label}</td><td class="t">${hhmm(x.a)}</td><td class="t">${hhmm(x.z)}</td><td class="t">${dur(x)}</td></tr>`}).join("");
+  $("out").innerHTML=`${stats}
+  <section class="panel">
+    <div class="bar" role="img" aria-label="Línea de tiempo del turno">${bar}</div>
+    <div class="legend"><span><i style="background:var(--prev)"></i>Preventivo</span><span><i style="background:var(--brk)"></i>Break</span>${showGap()?'<span><i style="background:var(--gap)"></i>Espacio</span>':""}</div>
+    <div class="row"><h2>Detalle</h2><button class="btn" id="copy" type="button">Copiar cronograma</button></div>
+    <div class="tw"><table><thead><tr><th>Actividad</th><th>Inicio</th><th>Fin</th><th>Duración</th></tr></thead><tbody>${rows}</tbody></table></div>
+    ${brk?`<div class="hint" style="margin-top:10px">El break nunca interrumpe un preventivo: va entre dos preventivos, lo más cerca posible de la mitad del turno${off===0?" (queda justo en la mitad)":` (queda ${Math.abs(off)} min ${off<0?"antes":"después"} de la mitad)`}.</div>`:""}
+  </section>`;
+  lastText=`Turno ${t[0]} (${t[1]} - ${t[2]})\n`+seg.filter(x=>x.type!=="g").map(x=>`${hhmm(x.a)} - ${hhmm(x.z)}\t${x.label}\t${dur(x)}`).join("\n");
+  $("copy").onclick=async()=>{
+    try{await navigator.clipboard.writeText(lastText);$("copy").textContent="Copiado"}
+    catch(_){const ta=document.createElement("textarea");ta.value=lastText;document.body.appendChild(ta);ta.select();try{document.execCommand("copy");$("copy").textContent="Copiado"}catch(__){$("copy").textContent="No se pudo copiar"}ta.remove()}
+    setTimeout(()=>{const c=$("copy");if(c)c.textContent="Copiar cronograma"},1800)};
+}
+
+$("turno").addEventListener("change",()=>{setBreakDefault();render()});
+["n","brk","gap","sg"].forEach(id=>$(id).addEventListener("input",render));
+$("m").onclick=()=>{$("n").value=Math.max(1,(+$("n").value||1)-1);render()};
+$("p").onclick=()=>{$("n").value=Math.min(30,(+$("n").value||0)+1);render()};
+setBreakDefault();render();
+</script>
+</body>
+</html>
